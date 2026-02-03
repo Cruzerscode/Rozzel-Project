@@ -55,8 +55,9 @@ export const ItemDetail: React.FC<{ itemId: string; onBack: () => void; onChat: 
   const config = getActionButtonConfig();
 
   return (
-    <div className="min-h-screen bg-slate-50/30 animate-in fade-in slide-in-from-right-4 duration-300 pb-28 md:pb-8">
+    <div className="min-h-screen bg-slate-50/30 animate-in fade-in slide-in-from-right-4 duration-300 pb-20 md:pb-8">
       <div className="max-w-5xl mx-auto md:p-8">
+        {/* Navigation Header */}
         <div className="flex items-center justify-between p-4 md:px-0 mb-4 sticky top-0 bg-white/80 backdrop-blur-xl md:bg-transparent z-40 border-b md:border-none">
           <button onClick={onBack} className="p-2.5 bg-white shadow-sm hover:shadow-md border border-slate-100 rounded-xl transition-all active:scale-90 text-slate-600">
             <ChevronLeft size={22} />
@@ -71,7 +72,8 @@ export const ItemDetail: React.FC<{ itemId: string; onBack: () => void; onChat: 
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-12 px-0 md:px-0">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-12">
+          {/* Left Column: Images */}
           <div className="space-y-4 px-4 md:px-0">
             <div className="relative group aspect-square rounded-[2rem] md:rounded-[2.5rem] overflow-hidden shadow-2xl shadow-slate-200 border-4 border-white">
               <img src={item.images[0]} alt={item.title} className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-105" />
@@ -91,6 +93,7 @@ export const ItemDetail: React.FC<{ itemId: string; onBack: () => void; onChat: 
             </div>
           </div>
 
+          {/* Right Column: Info & Actions */}
           <div className="space-y-8 px-4 md:px-0">
             <div className="space-y-4">
               <div className="flex items-center gap-2">
@@ -129,6 +132,24 @@ export const ItemDetail: React.FC<{ itemId: string; onBack: () => void; onChat: 
               </div>
             </div>
 
+            {/* ACTION BUTTON - MOVED HIGHER FOR MOBILE ACCESS */}
+            {!isOwner && (
+              <div className="animate-in slide-in-from-top-2 duration-500">
+                <div className="space-y-3">
+                  <Button 
+                    onClick={handleChat} 
+                    className={`w-full !py-5 text-base md:text-lg !rounded-2xl shadow-xl shadow-blue-900/10 transform hover:scale-[1.02] transition-all active:scale-95 !border-none ${config.color} !text-white`}
+                  >
+                    {config.icon}
+                    <span>{config.label}</span>
+                  </Button>
+                  <p className="text-center text-[10px] font-black text-slate-400 uppercase tracking-widest italic">
+                    {config.subtext}
+                  </p>
+                </div>
+              </div>
+            )}
+
             <div className="space-y-4">
               <h3 className="text-lg font-black text-blue-900 flex items-center gap-2 tracking-tight">
                 <Info size={18} className="text-blue-500" />
@@ -157,23 +178,6 @@ export const ItemDetail: React.FC<{ itemId: string; onBack: () => void; onChat: 
                 Trusted
               </div>
             </div>
-
-            {!isOwner && (
-              <div className="fixed md:relative bottom-0 left-0 right-0 p-4 bg-white/90 backdrop-blur-xl md:bg-transparent border-t md:border-none z-50 animate-in slide-in-from-bottom-4 duration-500">
-                <div className="max-w-md mx-auto md:max-w-none">
-                  <p className="text-center text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 md:hidden">
-                    {config.subtext}
-                  </p>
-                  <Button 
-                    onClick={handleChat} 
-                    className={`w-full !py-5 text-base md:text-lg !rounded-2xl shadow-2xl shadow-blue-900/20 transform hover:scale-[1.02] transition-all active:scale-95 !border-none ${config.color} !text-white`}
-                  >
-                    {config.icon}
-                    <span>{config.label}</span>
-                  </Button>
-                </div>
-              </div>
-            )}
           </div>
         </div>
       </div>
