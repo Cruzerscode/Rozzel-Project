@@ -102,7 +102,13 @@ export const Sidebar: React.FC<NavProps> = ({ currentView, setView }) => {
 
       <div className="mt-auto pt-6 border-t border-slate-100">
         <div className="flex items-center gap-3 px-2">
-          <img src={currentUser?.avatar} alt="Profile" className="w-10 h-10 rounded-full object-cover ring-2 ring-blue-800" />
+          {currentUser?.avatar ? (
+            <img src={currentUser.avatar} alt="Profile" className="w-10 h-10 rounded-full object-cover ring-2 ring-blue-800" />
+          ) : (
+            <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center text-blue-800 ring-2 ring-blue-800">
+              <User size={20} />
+            </div>
+          )}
           <div className="flex-1 min-w-0">
             <p className="text-sm font-semibold text-slate-900 truncate">{currentUser?.name}</p>
             <p className="text-xs text-slate-500 truncate">{currentUser?.email}</p>

@@ -12,7 +12,7 @@ export type User = {
 
 export type ItemStatus = 'lost' | 'found' | 'recovered';
 
-export type Category = 'Electronics' | 'Documents' | 'Clothing' | 'Pets' | 'Keys' | 'Wallet' | 'Other';
+export type Category = 'Electronics' | 'Documents' | 'ID Cards' | 'Textbooks' | 'Clothing' | 'Keys' | 'Wallet' | 'Other';
 
 export type LostFoundItem = {
   id: string;

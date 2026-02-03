@@ -1,5 +1,7 @@
+
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { User, LostFoundItem, Chat, Message, Notification, ItemStatus, Category } from './types';
+import { User, LostFoundItem, Chat, Message, Notification, Category } from './types';
+import { GoogleGenAI } from "@google/genai";
 
 interface AppContextType {
   currentUser: User | null;
@@ -19,99 +21,59 @@ interface AppContextType {
   markNotificationRead: (id: string) => void;
   reportItem: (itemId: string) => void;
   isAdmin: boolean;
+  isAiTyping: boolean;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
-const INITIAL_ITEMS: LostFoundItem[] = [
-  {
-    id: '1',
-    title: 'School Fees Receipt - 2023/2024',
-    description: 'Found a signed school fees clearance receipt near the University Library.',
-    category: 'Documents',
-    location: 'Main Library, AAU',
-    date: '2024-03-15',
-    status: 'found',
-    images: ['https://picsum.photos/seed/receipt/400/400'],
-    userId: 'user-2',
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: '2',
-    title: 'Samsung Galaxy A54',
-    description: 'Black phone lost during the GS 101 lecture at LTS 1.',
-    category: 'Electronics',
-    location: 'LTS 1 (Lecture Theatre Science)',
-    date: '2024-03-14',
-    status: 'lost',
-    images: ['https://picsum.photos/seed/phonesamsung/400/400'],
-    userId: 'user-3',
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: '3',
-    title: 'Bundle of Faculty Keys',
-    description: 'Keys with a "Law" keychain found near the Faculty of Law gate.',
-    category: 'Keys',
-    location: 'Faculty of Law Gate',
-    date: '2024-03-10',
-    status: 'found',
-    images: ['https://picsum.photos/seed/aaukeys/400/400'],
-    userId: 'user-4',
-    createdAt: new Date().toISOString(),
-  }
-];
-
-const INITIAL_USERS: User[] = [
-  { 
-    id: 'admin-1', 
-    name: 'AAU Admin', 
-    email: 'admin@aau.edu.ng', 
-    avatar: 'https://i.pravatar.cc/150?u=aauadmin', 
-    joinedAt: '2023-01-01',
-    bio: 'Official Lost & Found Moderation for AAU Ekpoma.',
-    location: 'Administrative Block'
-  },
-  { 
-    id: 'user-2', 
-    name: 'Osas Ighodaro', 
-    email: 'osas@student.aau.edu.ng', 
-    avatar: 'https://i.pravatar.cc/150?u=osas', 
-    joinedAt: '2023-05-10',
-    bio: '300 Level Law Student.',
-    location: 'Medical Hostel'
-  },
-];
+const ASSISTANT_USER: User = {
+  id: 'aau-assistant',
+  name: 'AAU Campus Assistant',
+  email: 'assistant@aau.edu.ng',
+  avatar: 'https://api.dicebear.com/7.x/bottts/svg?seed=AAU',
+  joinedAt: new Date().toISOString(),
+  bio: 'Your AI companion for finding lost items on the Ekpoma campus.',
+  location: 'Everywhere in AAU'
+};
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
-  const [items, setItems] = useState<LostFoundItem[]>(INITIAL_ITEMS);
+  const [items, setItems] = useState<LostFoundItem[]>([]);
   const [chats, setChats] = useState<Chat[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [isAiTyping, setIsAiTyping] = useState(false);
 
   useEffect(() => {
-    const savedUser = localStorage.getItem('foundit_user');
-    if (savedUser) {
-      setCurrentUser(JSON.parse(savedUser));
-    }
+    const savedUser = localStorage.getItem('aau_user');
+    const savedItems = localStorage.getItem('aau_items');
+    const savedChats = localStorage.getItem('aau_chats');
+    const savedMessages = localStorage.getItem('aau_messages');
+
+    if (savedUser) setCurrentUser(JSON.parse(savedUser));
+    if (savedItems) setItems(JSON.parse(savedItems));
+    if (savedChats) setChats(JSON.parse(savedChats));
+    if (savedMessages) setMessages(JSON.parse(savedMessages));
   }, []);
 
+  useEffect(() => {
+    localStorage.setItem('aau_items', JSON.stringify(items));
+    localStorage.setItem('aau_chats', JSON.stringify(chats));
+    localStorage.setItem('aau_messages', JSON.stringify(messages));
+  }, [items, chats, messages]);
+
   const login = async (email: string) => {
-    const user = INITIAL_USERS.find(u => u.email === email) || {
+    const name = email.split('@')[0].toUpperCase();
+    const user = {
       id: `user-${Date.now()}`,
-      name: email.split('@')[0].toUpperCase(),
+      name: name,
       email: email,
-      avatar: `https://i.pravatar.cc/150?u=${email}`,
+      avatar: `https://api.dicebear.com/7.x/initials/svg?seed=${name}`,
       joinedAt: new Date().toISOString()
     };
     setCurrentUser(user);
-    localStorage.setItem('foundit_user', JSON.stringify(user));
-  };
-
-  const logout = () => {
-    setCurrentUser(null);
-    localStorage.removeItem('foundit_user');
+    localStorage.setItem('aau_user', JSON.stringify(user));
+    setTimeout(() => initAssistantChat(user.id), 500);
   };
 
   const signup = async (name: string, email: string) => {
@@ -119,18 +81,51 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       id: `user-${Date.now()}`,
       name,
       email,
-      avatar: `https://i.pravatar.cc/150?u=${email}`,
+      avatar: `https://api.dicebear.com/7.x/initials/svg?seed=${name}`,
       joinedAt: new Date().toISOString()
     };
     setCurrentUser(user);
-    localStorage.setItem('foundit_user', JSON.stringify(user));
+    localStorage.setItem('aau_user', JSON.stringify(user));
+    setTimeout(() => initAssistantChat(user.id), 500);
+  };
+
+  const initAssistantChat = (userId: string) => {
+    setChats(prev => {
+      const exists = prev.find(c => c.participants.includes('aau-assistant') && c.participants.includes(userId));
+      if (exists) return prev;
+      
+      const newChat: Chat = {
+        id: `chat-ai-${Date.now()}`,
+        itemId: 'system',
+        participants: [userId, 'aau-assistant'],
+        lastMessage: 'Greatest AAUites! How can I help you today?',
+        lastMessageTime: new Date().toISOString()
+      };
+      
+      const firstMsg: Message = {
+        id: `msg-ai-${Date.now()}`,
+        chatId: newChat.id,
+        senderId: 'aau-assistant',
+        text: 'Greatest AAUites! I am your Campus Assistant. Lost your ID card at LTS? Or misplaced a textbook at Emaudo? I can guide you on the recovery process in Ekpoma.',
+        timestamp: new Date().toISOString(),
+        read: false
+      };
+      
+      setMessages(m => [...m, firstMsg]);
+      return [newChat, ...prev];
+    });
+  };
+
+  const logout = () => {
+    setCurrentUser(null);
+    localStorage.removeItem('aau_user');
   };
 
   const updateProfile = (updates: Partial<User>) => {
     setCurrentUser(prev => {
       if (!prev) return null;
       const newUser = { ...prev, ...updates };
-      localStorage.setItem('foundit_user', JSON.stringify(newUser));
+      localStorage.setItem('aau_user', JSON.stringify(newUser));
       return newUser;
     });
   };
@@ -142,10 +137,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       title: item.title || '',
       description: item.description || '',
       category: item.category || 'Other',
-      location: item.location || 'AAU Campus',
+      location: item.location || 'Main Gate',
       date: item.date || new Date().toISOString().split('T')[0],
       status: item.status || 'lost',
-      images: item.images && item.images.length > 0 ? item.images : [`https://picsum.photos/seed/${Date.now()}/400/400`],
+      images: item.images && item.images.length > 0 ? item.images : ['https://via.placeholder.com/400?text=AAU+Foundit'],
       userId: currentUser.id,
       createdAt: new Date().toISOString(),
     };
@@ -174,8 +169,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return newChat;
   };
 
-  const sendMessage = (chatId: string, text: string, imageUrl?: string) => {
+  const sendMessage = async (chatId: string, text: string, imageUrl?: string) => {
     if (!currentUser) return;
+    
     const msg: Message = {
       id: `msg-${Date.now()}`,
       chatId,
@@ -185,8 +181,54 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       timestamp: new Date().toISOString(),
       read: false
     };
+
     setMessages(prev => [...prev, msg]);
     setChats(prev => prev.map(c => c.id === chatId ? { ...c, lastMessage: text, lastMessageTime: msg.timestamp } : c));
+
+    const chat = chats.find(c => c.id === chatId);
+    if (chat?.participants.includes('aau-assistant')) {
+      handleAiResponse(chatId, text);
+    }
+  };
+
+  const handleAiResponse = async (chatId: string, userText: string) => {
+    setIsAiTyping(true);
+    try {
+      const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+      const response = await ai.models.generateContent({
+        model: 'gemini-3-flash-preview',
+        contents: userText,
+        config: {
+          systemInstruction: `You are the AAU Foundit Assistant for Ambrose Alli University (AAU), Ekpoma. 
+          Help students find lost items like Identity Cards, Textbooks, and Phones.
+          Campus Context:
+          - 'Main Campus' has LTS, Law, Engineering, and the Library.
+          - 'Emaudo' is the old site.
+          - 'Jerusalem' is a student residential village nearby.
+          Terminology: Use slang like 'Greatest AAUites!', 'Sharp sharp', 'How far?', 'No wahala'.
+          Process: If someone found an item, advise them to keep it safe and message the owner. If they lost something, suggest checking security at the specific faculty gate.
+          Current Items: ${JSON.stringify(items.map(i => ({title: i.title, loc: i.location, status: i.status})))}`,
+        }
+      });
+
+      const aiText = response.text || "Small network issue in Ekpoma. Greatest AAUites, try again!";
+      
+      const aiMsg: Message = {
+        id: `msg-ai-resp-${Date.now()}`,
+        chatId,
+        senderId: 'aau-assistant',
+        text: aiText,
+        timestamp: new Date().toISOString(),
+        read: false
+      };
+
+      setMessages(prev => [...prev, aiMsg]);
+      setChats(prev => prev.map(c => c.id === chatId ? { ...c, lastMessage: aiText, lastMessageTime: aiMsg.timestamp } : c));
+    } catch (error) {
+      console.error("Gemini Error:", error);
+    } finally {
+      setIsAiTyping(false);
+    }
   };
 
   const markNotificationRead = (id: string) => {
@@ -204,7 +246,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       currentUser, items, chats, messages, notifications, 
       login, logout, signup, updateProfile, addItem, updateItem, deleteItem,
       getChat, sendMessage, markNotificationRead, reportItem,
-      isAdmin 
+      isAdmin, isAiTyping
     }}>
       {children}
     </AppContext.Provider>

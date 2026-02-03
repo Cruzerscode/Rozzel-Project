@@ -18,7 +18,9 @@ import {
   Plus,
   Grid,
   History,
-  Bookmark
+  Bookmark,
+  User as UserIcon,
+  Image as ImageIcon
 } from 'lucide-react';
 
 export const Profile: React.FC = () => {
@@ -35,6 +37,7 @@ export const Profile: React.FC = () => {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const coverInputRef = useRef<HTMLInputElement>(null);
+  const directCoverInputRef = useRef<HTMLInputElement>(null);
 
   const myItems = items.filter(i => i.userId === currentUser?.id);
 
@@ -44,12 +47,17 @@ export const Profile: React.FC = () => {
     setIsEditing(false);
   };
 
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>, type: 'avatar' | 'cover') => {
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>, type: 'avatar' | 'coverPhoto') => {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onloadend = () => {
-      setFormData(prev => ({ ...prev, [type]: reader.result as string }));
+      const result = reader.result as string;
+      setFormData(prev => ({ ...prev, [type]: result }));
+      // If uploading directly from banner (not in modal), save immediately
+      if (!isEditing && type === 'coverPhoto') {
+        updateProfile({ ...currentUser, coverPhoto: result });
+      }
     };
     reader.readAsDataURL(file);
   };
@@ -64,22 +72,36 @@ export const Profile: React.FC = () => {
   return (
     <div className="min-h-screen bg-[#f8fafc] animate-in fade-in duration-500 pb-24">
       {/* Header Banner */}
-      <div className="relative h-60 md:h-80 w-full overflow-hidden bg-slate-200">
+      <div className="relative h-60 md:h-80 w-full overflow-hidden bg-slate-200 group/banner">
         {currentUser?.coverPhoto ? (
           <img src={currentUser.coverPhoto} className="w-full h-full object-cover" alt="Cover" />
         ) : (
-          <div className="w-full h-full bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 opacity-90" />
+          <div className="w-full h-full bg-gradient-to-r from-blue-900 to-blue-700 opacity-90" />
         )}
-        <div className="absolute inset-0 bg-black/10" />
+        <div className="absolute inset-0 bg-black/10 group-hover/banner:bg-black/20 transition-colors" />
         
         {/* Banner Action Buttons */}
-        <div className="absolute top-6 right-6 flex gap-3">
+        <div className="absolute top-6 right-6 flex gap-3 z-20">
+          <input 
+            ref={directCoverInputRef} 
+            type="file" 
+            hidden 
+            accept="image/*" 
+            onChange={(e) => handleImageUpload(e, 'coverPhoto')} 
+          />
+          <button 
+            onClick={() => directCoverInputRef.current?.click()}
+            className="flex items-center gap-2 px-4 py-2.5 bg-white/20 backdrop-blur-md border border-white/30 rounded-xl text-white font-bold text-sm shadow-xl hover:bg-white/40 transition-all active:scale-95"
+          >
+            <Camera size={18} />
+            <span className="hidden sm:inline">Change Cover</span>
+          </button>
           <button 
             onClick={() => setIsEditing(true)}
             className="flex items-center gap-2 px-4 py-2.5 bg-white/90 backdrop-blur-md rounded-xl text-slate-900 font-bold text-sm shadow-xl hover:bg-white transition-all active:scale-95"
           >
             <Edit3 size={18} />
-            Edit Profile
+            <span className="hidden sm:inline">Edit Profile</span>
           </button>
         </div>
       </div>
@@ -91,11 +113,17 @@ export const Profile: React.FC = () => {
             {/* Avatar */}
             <div className="relative -mt-24 md:-mt-28">
               <div className="p-1.5 bg-white rounded-full shadow-2xl">
-                <img 
-                  src={currentUser?.avatar} 
-                  className="w-32 h-32 md:w-40 md:h-40 rounded-full object-cover border-4 border-slate-50" 
-                  alt="Avatar" 
-                />
+                {currentUser?.avatar ? (
+                  <img 
+                    src={currentUser.avatar} 
+                    className="w-32 h-32 md:w-40 md:h-40 rounded-full object-cover border-4 border-slate-50" 
+                    alt="Avatar" 
+                  />
+                ) : (
+                  <div className="w-32 h-32 md:w-40 md:h-40 rounded-full bg-blue-50 border-4 border-slate-50 flex items-center justify-center text-blue-200">
+                    <UserIcon size={64} />
+                  </div>
+                )}
               </div>
               <div className="absolute bottom-4 right-2 bg-blue-600 w-8 h-8 rounded-full border-4 border-white flex items-center justify-center text-white shadow-lg">
                 <Shield size={14} fill="currentColor" />
@@ -103,33 +131,51 @@ export const Profile: React.FC = () => {
             </div>
 
             {/* Basic Info & Stats */}
-            <div className="flex-1 space-y-4 text-center md:text-left">
+            <div className="flex-1 space-y-4 text-center md:text-left w-full">
               <div className="space-y-1">
-                <h1 className="text-3xl md:text-4xl font-black text-slate-900 tracking-tight">{currentUser?.name}</h1>
+                <div className="flex flex-col md:flex-row md:items-center gap-2 md:gap-4">
+                  <h1 className="text-3xl md:text-4xl font-black text-slate-900 tracking-tight">{currentUser?.name}</h1>
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-blue-50 text-blue-700 rounded-full text-[10px] font-black uppercase tracking-widest w-fit mx-auto md:mx-0">
+                    <Shield size={12} />
+                    Active Member
+                  </span>
+                </div>
                 <div className="flex flex-wrap items-center justify-center md:justify-start gap-4 text-slate-500">
                   <span className="flex items-center gap-1.5 text-sm font-semibold">
                     <MapPin size={16} className="text-blue-500" />
-                    {currentUser?.location || 'Everywhere'}
+                    {currentUser?.location || 'AAU Campus'}
                   </span>
                   <span className="text-slate-300 hidden md:block">•</span>
                   <span className="text-sm font-semibold italic">Joined {new Date(currentUser?.joinedAt || '').toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</span>
                 </div>
               </div>
               
-              <p className="text-slate-600 leading-relaxed max-w-2xl font-medium">
+              <p className="text-slate-600 leading-relaxed max-w-2xl font-medium mx-auto md:mx-0">
                 {currentUser?.bio || "No bio yet. Tell the community a bit about yourself!"}
               </p>
 
               <div className="flex flex-wrap justify-center md:justify-start gap-8 pt-4">
                 <ProfileStat value={myItems.length} label="Posts" />
-                <ProfileStat value="24" label="Recovered" />
-                <ProfileStat value="1.2k" label="Karma" />
+                <ProfileStat value="0" label="Recovered" />
+                <ProfileStat value="100" label="Karma" />
+              </div>
+
+              {/* Mobile Logout Button (visible only on mobile) */}
+              <div className="lg:hidden mt-8">
+                <Button 
+                  onClick={logout} 
+                  variant="secondary" 
+                  className="w-full !py-3.5 !text-red-500 !border-red-50 !bg-red-50/50 hover:!bg-red-50 !rounded-2xl"
+                >
+                  <LogOut size={18} />
+                  Sign Out of Portal
+                </Button>
               </div>
             </div>
 
-            {/* Action Buttons Desktop */}
-            <div className="hidden lg:flex flex-col gap-3">
-              <Button onClick={logout} variant="secondary" className="!text-red-500 !border-red-50 !bg-red-50/50 hover:!bg-red-50">
+            {/* Action Buttons Desktop (hidden on mobile) */}
+            <div className="hidden lg:flex flex-col gap-3 min-w-[160px]">
+              <Button onClick={logout} variant="secondary" className="!text-red-500 !border-red-50 !bg-red-50/50 hover:!bg-red-50 !rounded-xl">
                 <LogOut size={18} />
                 Sign Out
               </Button>
@@ -140,10 +186,10 @@ export const Profile: React.FC = () => {
 
       {/* Tabs Section */}
       <div className="max-w-5xl mx-auto px-6 mt-8">
-        <div className="flex border-b border-slate-200 mb-8">
+        <div className="flex border-b border-slate-200 mb-8 overflow-x-auto no-scrollbar">
           <button 
             onClick={() => setActiveTab('posts')}
-            className={`px-6 py-4 flex items-center gap-2 font-bold text-sm transition-all relative ${
+            className={`px-6 py-4 flex items-center gap-2 font-bold text-sm transition-all relative whitespace-nowrap ${
               activeTab === 'posts' ? 'text-blue-600' : 'text-slate-400 hover:text-slate-600'
             }`}
           >
@@ -153,7 +199,7 @@ export const Profile: React.FC = () => {
           </button>
           <button 
             onClick={() => setActiveTab('saved')}
-            className={`px-6 py-4 flex items-center gap-2 font-bold text-sm transition-all relative ${
+            className={`px-6 py-4 flex items-center gap-2 font-bold text-sm transition-all relative whitespace-nowrap ${
               activeTab === 'saved' ? 'text-blue-600' : 'text-slate-400 hover:text-slate-600'
             }`}
           >
@@ -163,7 +209,7 @@ export const Profile: React.FC = () => {
           </button>
           <button 
             onClick={() => setActiveTab('history')}
-            className={`px-6 py-4 flex items-center gap-2 font-bold text-sm transition-all relative ${
+            className={`px-6 py-4 flex items-center gap-2 font-bold text-sm transition-all relative whitespace-nowrap ${
               activeTab === 'history' ? 'text-blue-600' : 'text-slate-400 hover:text-slate-600'
             }`}
           >
@@ -236,10 +282,10 @@ export const Profile: React.FC = () => {
                         <ImageIcon size={24} className="text-slate-300" />
                       )}
                       <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100">
-                        <ImageIcon size={24} className="text-blue-600" />
+                        <Camera size={24} className="text-blue-600" />
                       </div>
                     </div>
-                    <input ref={coverInputRef} type="file" hidden accept="image/*" onChange={(e) => handleImageUpload(e, 'cover')} />
+                    <input ref={coverInputRef} type="file" hidden accept="image/*" onChange={(e) => handleImageUpload(e, 'coverPhoto')} />
                   </div>
                 </div>
               </div>
@@ -275,6 +321,3 @@ export const Profile: React.FC = () => {
     </div>
   );
 };
-
-// Helper component for lucide icons that aren't imported but used in logic
-const ImageIcon = ({ size, className }: { size: number, className?: string }) => <Camera size={size} className={className} />;

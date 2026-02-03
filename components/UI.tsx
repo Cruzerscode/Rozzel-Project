@@ -2,7 +2,7 @@
 import React from 'react';
 import { CATEGORIES, STATUS_COLORS } from '../constants';
 import { LostFoundItem } from '../types';
-import { MapPin, Calendar, Tag, ChevronRight } from 'lucide-react';
+import { MapPin, Calendar, Tag, ChevronRight, Bookmark } from 'lucide-react';
 
 export const Button: React.FC<{
   children: React.ReactNode;
@@ -13,11 +13,11 @@ export const Button: React.FC<{
   disabled?: boolean;
 }> = ({ children, onClick, className = '', variant = 'primary', type = 'button', disabled }) => {
   const variants = {
-    primary: 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-blue-200 hover:from-blue-700 hover:to-indigo-700',
-    secondary: 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50',
-    outline: 'bg-transparent text-blue-600 border-2 border-blue-600 hover:bg-blue-50',
+    primary: 'bg-blue-900 text-white shadow-[0_12px_24px_-8px_rgba(30,58,138,0.4)] hover:bg-blue-800 border border-blue-800/20',
+    secondary: 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:border-slate-300',
+    outline: 'bg-transparent text-blue-900 border-2 border-blue-900 hover:bg-blue-50',
     ghost: 'bg-transparent text-slate-500 hover:bg-slate-100 hover:text-slate-800',
-    danger: 'bg-red-500 text-white hover:bg-red-600',
+    danger: 'bg-red-500 text-white hover:bg-red-600 shadow-[0_12px_24px_-8px_rgba(239,68,68,0.4)]',
   };
 
   return (
@@ -25,7 +25,7 @@ export const Button: React.FC<{
       type={type}
       disabled={disabled}
       onClick={onClick}
-      className={`px-5 py-2.5 rounded-xl font-semibold text-sm transition-all duration-200 flex items-center justify-center gap-2 shadow-sm active:scale-95 disabled:opacity-50 disabled:active:scale-100 ${variants[variant]} ${className}`}
+      className={`px-6 py-3 rounded-2xl font-bold text-sm transition-all duration-300 flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50 disabled:active:scale-100 ${variants[variant]} ${className}`}
     >
       {children}
     </button>
@@ -41,43 +41,60 @@ export const ItemCard: React.FC<{
   return (
     <div 
       onClick={onClick}
-      className="bg-white rounded-2xl border border-slate-100 shadow-sm hover:shadow-md transition-all duration-300 overflow-hidden cursor-pointer group flex flex-col h-full"
+      className="group relative bg-white rounded-[2rem] border border-slate-100 shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_24px_60px_-16px_rgba(30,58,138,0.15)] transition-all duration-500 overflow-hidden cursor-pointer flex flex-col h-full hover:-translate-y-2"
     >
-      <div className="relative h-44 overflow-hidden">
+      <div className="relative h-52 overflow-hidden">
+        <div className="absolute inset-0 bg-blue-900/10 group-hover:bg-transparent transition-colors z-10 pointer-events-none"></div>
         <img 
           src={item.images[0]} 
           alt={item.title} 
-          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+          className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-110"
         />
-        <div className={`absolute top-3 left-3 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider shadow-sm ${STATUS_COLORS[item.status]}`}>
-          {item.status}
+        
+        {/* Card Overlay Badges */}
+        <div className="absolute top-4 left-4 z-20 flex flex-col gap-2">
+          <div className={`px-3 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest shadow-lg backdrop-blur-md ${STATUS_COLORS[item.status]} border border-white/20`}>
+            {item.status}
+          </div>
         </div>
-        <div className="absolute bottom-3 right-3 bg-white/90 backdrop-blur-sm p-1.5 rounded-lg text-slate-600 shadow-sm">
+
+        <button className="absolute top-4 right-4 z-20 w-9 h-9 bg-white/80 backdrop-blur-md rounded-xl flex items-center justify-center text-slate-400 hover:text-blue-600 transition-colors shadow-sm">
+          <Bookmark size={18} />
+        </button>
+
+        <div className="absolute bottom-4 right-4 z-20 bg-white shadow-xl p-2 rounded-xl text-slate-600 transform translate-y-2 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 transition-all duration-300">
           {cat?.icon}
         </div>
       </div>
       
-      <div className="p-4 flex flex-col flex-1">
-        <h3 className="font-bold text-slate-900 line-clamp-1 mb-1 group-hover:text-blue-600 transition-colors">
+      <div className="p-6 flex flex-col flex-1 bg-gradient-to-b from-white to-slate-50/30">
+        <div className="flex items-center gap-2 mb-2">
+           <span className="text-[10px] font-black text-blue-600/50 uppercase tracking-widest">{item.category}</span>
+        </div>
+        <h3 className="text-xl font-black text-slate-900 line-clamp-1 mb-2 group-hover:text-blue-800 transition-colors tracking-tight">
           {item.title}
         </h3>
-        <p className="text-slate-500 text-xs line-clamp-2 mb-4 leading-relaxed flex-1">
-          {item.description}
+        <p className="text-slate-500 text-sm line-clamp-2 mb-6 leading-relaxed flex-1 font-medium italic opacity-80">
+          "{item.description}"
         </p>
         
-        <div className="space-y-2 border-t border-slate-50 pt-4 mt-auto">
-          <div className="flex items-center gap-2 text-slate-400">
-            <MapPin size={14} className="flex-shrink-0" />
-            <span className="text-[11px] truncate">{item.location}</span>
+        <div className="space-y-3 pt-5 mt-auto border-t border-slate-100/80">
+          <div className="flex items-center gap-3 text-slate-400 group-hover:text-slate-600 transition-colors">
+            <div className="w-7 h-7 rounded-lg bg-slate-50 flex items-center justify-center">
+              <MapPin size={14} className="flex-shrink-0" />
+            </div>
+            <span className="text-[11px] font-bold uppercase tracking-tight truncate">{item.location}</span>
           </div>
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-slate-400">
-              <Calendar size={14} className="flex-shrink-0" />
-              <span className="text-[11px]">{item.date}</span>
+            <div className="flex items-center gap-3 text-slate-400 group-hover:text-slate-600 transition-colors">
+              <div className="w-7 h-7 rounded-lg bg-slate-50 flex items-center justify-center">
+                <Calendar size={14} className="flex-shrink-0" />
+              </div>
+              <span className="text-[11px] font-bold uppercase tracking-tight">{item.date}</span>
             </div>
-            <span className="text-blue-600 group-hover:translate-x-1 transition-transform">
-              <ChevronRight size={16} />
-            </span>
+            <div className="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center text-blue-600 transform translate-x-2 opacity-0 group-hover:translate-x-0 group-hover:opacity-100 transition-all">
+              <ChevronRight size={18} strokeWidth={3} />
+            </div>
           </div>
         </div>
       </div>
@@ -95,11 +112,11 @@ export const Input: React.FC<{
   multiline?: boolean;
   className?: string;
 }> = ({ label, type = 'text', placeholder, value, onChange, required, multiline, className = '' }) => {
-  const styles = "w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:ring-4 focus:ring-blue-100 focus:border-blue-500 outline-none transition-all duration-200 text-slate-800 placeholder:text-slate-400";
+  const styles = "w-full px-5 py-4 rounded-2xl border-2 border-slate-100 bg-slate-50/30 focus:bg-white focus:ring-4 focus:ring-blue-100/50 focus:border-blue-900 outline-none transition-all duration-300 text-slate-800 font-bold placeholder:text-slate-300 placeholder:font-medium text-sm";
   
   return (
-    <div className={`space-y-1.5 ${className}`}>
-      {label && <label className="block text-sm font-semibold text-slate-700 ml-1">{label}</label>}
+    <div className={`space-y-2 ${className}`}>
+      {label && <label className="block text-[11px] font-black text-slate-400 uppercase tracking-widest ml-1">{label}</label>}
       {multiline ? (
         <textarea
           required={required}
