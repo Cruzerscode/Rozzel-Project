@@ -1,0 +1,230 @@
+
+import React, { useState, useRef } from 'react';
+import { useApp } from '../store';
+import { Button, Input } from '../components/UI';
+import { CATEGORIES } from '../constants';
+import { Camera, MapPin, Calendar, Tag, Info, ChevronLeft, Check, X, Image as ImageIcon } from 'lucide-react';
+import { Category, ItemStatus } from '../types';
+
+export const PostItem: React.FC<{ onSuccess: () => void; onBack: () => void }> = ({ onSuccess, onBack }) => {
+  const { addItem } = useApp();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [formData, setFormData] = useState({
+    title: '',
+    description: '',
+    category: 'Other' as Category,
+    location: '',
+    date: new Date().toISOString().split('T')[0],
+    status: 'lost' as ItemStatus,
+  });
+  const [images, setImages] = useState<string[]>([]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isSuccess, setIsSuccess] = useState(false);
+
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files) return;
+
+    // Fix: Added explicit type annotation (file: File) to resolve the error where 'file' was inferred as 'unknown'
+    Array.from(files).forEach((file: File) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setImages(prev => [...prev, reader.result as string]);
+      };
+      reader.readAsDataURL(file);
+    });
+  };
+
+  const removeImage = (index: number) => {
+    setImages(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSubmitting(true);
+    
+    // Simulate API delay
+    setTimeout(() => {
+      addItem({
+        ...formData,
+        images: images.length > 0 ? images : undefined // If no images, store uses default
+      });
+      setIsSubmitting(false);
+      setIsSuccess(true);
+      setTimeout(() => {
+        onSuccess();
+      }, 1500);
+    }, 1000);
+  };
+
+  if (isSuccess) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6 bg-white animate-in zoom-in-95 duration-300">
+        <div className="text-center space-y-6 max-w-sm">
+          <div className="w-24 h-24 bg-green-100 rounded-full flex items-center justify-center mx-auto text-green-600 shadow-xl shadow-green-50 ring-8 ring-green-50">
+            <Check size={48} strokeWidth={3} />
+          </div>
+          <div className="space-y-2">
+            <h2 className="text-3xl font-extrabold text-slate-900">Successfully Listed!</h2>
+            <p className="text-slate-500 font-medium leading-relaxed">Your post is now live. We'll notify you if we find any potential matches.</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-2xl mx-auto p-4 md:p-8 animate-in slide-in-from-bottom-8 duration-500 pb-24 md:pb-8">
+      <div className="flex items-center gap-4 mb-8">
+        <button onClick={onBack} className="p-2 hover:bg-slate-100 rounded-full transition-colors">
+          <ChevronLeft size={24} />
+        </button>
+        <div>
+          <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">Post an Item</h1>
+          <p className="text-slate-500 font-medium">Be as detailed as possible to help others find it.</p>
+        </div>
+      </div>
+
+      <form onSubmit={handleSubmit} className="space-y-8">
+        <div className="grid grid-cols-2 gap-3 p-1 bg-slate-100 rounded-2xl">
+          <button
+            type="button"
+            onClick={() => setFormData(prev => ({ ...prev, status: 'lost' }))}
+            className={`py-3 rounded-xl font-bold transition-all ${
+              formData.status === 'lost' ? 'bg-white text-red-600 shadow-md' : 'text-slate-500 hover:text-slate-700'
+            }`}
+          >
+            I Lost Something
+          </button>
+          <button
+            type="button"
+            onClick={() => setFormData(prev => ({ ...prev, status: 'found' }))}
+            className={`py-3 rounded-xl font-bold transition-all ${
+              formData.status === 'found' ? 'bg-white text-green-600 shadow-md' : 'text-slate-500 hover:text-slate-700'
+            }`}
+          >
+            I Found Something
+          </button>
+        </div>
+
+        <div className="space-y-6">
+          <div className="space-y-4">
+            <input 
+              type="file" 
+              multiple 
+              accept="image/*" 
+              className="hidden" 
+              ref={fileInputRef} 
+              onChange={handleImageChange}
+            />
+            
+            <div 
+              onClick={() => fileInputRef.current?.click()}
+              className="w-full aspect-video rounded-3xl bg-slate-50 border-2 border-dashed border-slate-200 flex flex-col items-center justify-center text-slate-400 cursor-pointer hover:border-blue-400 hover:bg-blue-50 transition-all group overflow-hidden"
+            >
+               <Camera size={48} strokeWidth={1.5} className="group-hover:scale-110 transition-transform" />
+               <span className="mt-4 font-bold text-sm">Add Photos</span>
+               <p className="text-xs font-medium opacity-60 mt-1">Click to browse gallery</p>
+            </div>
+
+            {images.length > 0 && (
+              <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
+                {images.map((img, idx) => (
+                  <div key={idx} className="relative aspect-square rounded-2xl overflow-hidden group border border-slate-100 shadow-sm">
+                    <img src={img} className="w-full h-full object-cover" alt="" />
+                    <button 
+                      type="button"
+                      onClick={() => removeImage(idx)}
+                      className="absolute top-1 right-1 p-1.5 bg-red-500 text-white rounded-full shadow-lg opacity-0 group-hover:opacity-100 transition-opacity"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <Input
+            label="What is the item?"
+            placeholder="e.g., iPhone 13 with clear case"
+            value={formData.title}
+            onChange={(e) => setFormData(prev => ({ ...prev, title: e.target.value }))}
+            required
+          />
+
+          <div className="space-y-2">
+            <label className="block text-sm font-semibold text-slate-700 ml-1">Category</label>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {CATEGORIES.map(cat => (
+                <button
+                  key={cat.label}
+                  type="button"
+                  onClick={() => setFormData(prev => ({ ...prev, category: cat.label }))}
+                  className={`flex flex-col items-center justify-center p-3 rounded-2xl border transition-all gap-2 ${
+                    formData.category === cat.label 
+                      ? 'bg-blue-50 border-blue-200 text-blue-600 shadow-sm' 
+                      : 'bg-white border-slate-100 text-slate-500 hover:border-slate-200'
+                  }`}
+                >
+                  {cat.icon}
+                  <span className="text-[10px] font-bold uppercase tracking-wide">{cat.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+             <div className="space-y-2">
+               <label className="block text-sm font-semibold text-slate-700 ml-1">Location</label>
+               <div className="relative">
+                 <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+                 <input
+                   type="text"
+                   required
+                   placeholder="Where was it seen?"
+                   value={formData.location}
+                   onChange={(e) => setFormData(prev => ({ ...prev, location: e.target.value }))}
+                   className="w-full pl-11 pr-4 py-3.5 bg-slate-50/50 border border-slate-200 rounded-xl focus:bg-white focus:ring-4 focus:ring-blue-100 focus:border-blue-500 outline-none transition-all"
+                 />
+               </div>
+             </div>
+             <div className="space-y-2">
+               <label className="block text-sm font-semibold text-slate-700 ml-1">Date</label>
+               <div className="relative">
+                 <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+                 <input
+                   type="date"
+                   required
+                   value={formData.date}
+                   onChange={(e) => setFormData(prev => ({ ...prev, date: e.target.value }))}
+                   className="w-full pl-11 pr-4 py-3.5 bg-slate-50/50 border border-slate-200 rounded-xl focus:bg-white focus:ring-4 focus:ring-blue-100 focus:border-blue-500 outline-none transition-all"
+                 />
+               </div>
+             </div>
+          </div>
+
+          <Input
+            label="Additional Details"
+            placeholder="Tell us more about distinguishing features..."
+            value={formData.description}
+            onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
+            multiline
+            required
+          />
+        </div>
+
+        <Button type="submit" disabled={isSubmitting} className="w-full !py-4 text-lg !rounded-2xl shadow-xl shadow-blue-100 mt-4">
+          {isSubmitting ? (
+            <div className="flex items-center gap-2">
+              <div className="w-5 h-5 border-3 border-white/30 border-t-white rounded-full animate-spin"></div>
+              <span>Processing...</span>
+            </div>
+          ) : (
+            <span>Post Listing Now</span>
+          )}
+        </Button>
+      </form>
+    </div>
+  );
+};

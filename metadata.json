@@ -1,0 +1,7 @@
+{
+  "name": "Copy of Copy of Foundit - Modern Lost & Found",
+  "description": "A vibrant and community-driven lost and found application featuring real-time chat, smart item matching, and a mobile-first colorful design.",
+  "requestFramePermissions": [
+    "camera"
+  ]
+}
