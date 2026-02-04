@@ -11,7 +11,7 @@ import { PostItem } from './pages/PostItem';
 import { Profile } from './pages/Profile';
 import { AdminPanel } from './pages/AdminPanel';
 import { Button, Input } from './components/UI';
-import { GraduationCap, Sparkles, ShieldCheck, Zap, Database, RefreshCcw, Wifi, Server, Activity, Terminal } from 'lucide-react';
+import { GraduationCap, Zap, RefreshCcw, Activity, Terminal, Server } from 'lucide-react';
 
 const AuthScreen: React.FC = () => {
   const [isLogin, setIsLogin] = useState(true);
@@ -32,7 +32,6 @@ const AuthScreen: React.FC = () => {
     <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6 relative overflow-hidden">
       <div className="absolute top-0 left-0 w-full h-2 bg-blue-900 z-50"></div>
       <div className="absolute top-2 left-0 w-full h-1 bg-amber-500 z-50"></div>
-      
       <div className="absolute -top-24 -left-24 w-96 h-96 bg-blue-600/10 rounded-full blur-[100px] animate-pulse"></div>
       <div className="absolute top-1/2 -right-48 w-[500px] h-[500px] bg-amber-500/10 rounded-full blur-[120px] animate-pulse delay-1000"></div>
 
@@ -57,37 +56,20 @@ const AuthScreen: React.FC = () => {
           <button 
             onClick={() => setIsLogin(true)}
             className={`flex-1 py-3 rounded-xl text-sm font-bold transition-all duration-300 ${isLogin ? 'bg-white text-blue-900 shadow-[0_4px_12px_rgba(0,0,0,0.05)] translate-y-[-1px]' : 'text-slate-500 hover:text-slate-700'}`}
-          >
-            Portal Login
-          </button>
+          > Portal Login </button>
           <button 
             onClick={() => setIsLogin(false)}
             className={`flex-1 py-3 rounded-xl text-sm font-bold transition-all duration-300 ${!isLogin ? 'bg-white text-blue-900 shadow-[0_4px_12px_rgba(0,0,0,0.05)] translate-y-[-1px]' : 'text-slate-500 hover:text-slate-700'}`}
-          >
-            Register
-          </button>
+          > Register </button>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-6">
           {!isLogin && (
             <div className="animate-in slide-in-from-top-2 duration-300">
-              <Input 
-                label="Full Name"
-                placeholder="e.g. Osas Ighodaro"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-              />
+              <Input label="Full Name" placeholder="e.g. Osas Ighodaro" value={name} onChange={(e) => setName(e.target.value)} required />
             </div>
           )}
-          <Input 
-            label="University Email"
-            type="email"
-            placeholder="name@student.aau.edu.ng"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
+          <Input label="University Email" type="email" placeholder="name@student.aau.edu.ng" value={email} onChange={(e) => setEmail(e.target.value)} required />
           <div className="space-y-4 pt-4">
             <Button type="submit" className="w-full !py-4.5 text-lg !rounded-2xl !bg-blue-900 hover:!bg-blue-800 shadow-[0_20px_40px_-12px_rgba(30,58,138,0.3)] transition-all active:scale-95 group">
               <span>{isLogin ? 'Enter Portal' : 'Join the Community'}</span>
@@ -119,36 +101,20 @@ const MainContent: React.FC = () => {
     }
   }, [isSynced, isWriting]);
 
-  const handleSelectItem = (id: string) => {
-    setSelectedItemId(id);
-    setView('itemDetail');
-  };
-
-  const handleSelectChat = (id: string) => {
-    setSelectedChatId(id);
-    setView('chatRoom');
-  };
+  const handleSelectItem = (id: string) => { setSelectedItemId(id); setView('itemDetail'); };
+  const handleSelectChat = (id: string) => { setSelectedChatId(id); setView('chatRoom'); };
 
   const renderView = () => {
     switch (view) {
-      case 'home':
-        return <Dashboard onSelectItem={handleSelectItem} onGoToSearch={() => setView('search')} />;
-      case 'search':
-        return <SearchPage onSelectItem={handleSelectItem} />;
-      case 'post':
-        return <PostItem onSuccess={() => setView('home')} onBack={() => setView('home')} />;
-      case 'itemDetail':
-        return <ItemDetail itemId={selectedItemId!} onBack={() => setView('home')} onChat={handleSelectChat} />;
-      case 'chats':
-        return <ChatList onSelectChat={handleSelectChat} />;
-      case 'chatRoom':
-        return <ChatRoom chatId={selectedChatId!} onBack={() => setView('chats')} />;
-      case 'profile':
-        return <Profile />;
-      case 'admin':
-        return <AdminPanel />;
-      default:
-        return <Dashboard onSelectItem={handleSelectItem} onGoToSearch={() => setView('search')} />;
+      case 'home': return <Dashboard onSelectItem={handleSelectItem} onGoToSearch={() => setView('search')} />;
+      case 'search': return <SearchPage onSelectItem={handleSelectItem} />;
+      case 'post': return <PostItem onSuccess={() => setView('home')} onBack={() => setView('home')} />;
+      case 'itemDetail': return <ItemDetail itemId={selectedItemId!} onBack={() => setView('home')} onChat={handleSelectChat} />;
+      case 'chats': return <ChatList onSelectChat={handleSelectChat} />;
+      case 'chatRoom': return <ChatRoom chatId={selectedChatId!} onBack={() => setView('chats')} />;
+      case 'profile': return <Profile />;
+      case 'admin': return <AdminPanel />;
+      default: return <Dashboard onSelectItem={handleSelectItem} onGoToSearch={() => setView('search')} />;
     }
   };
 
@@ -176,7 +142,6 @@ const MainContent: React.FC = () => {
 
       {/* Connectivity Badge & Activity Log */}
       <div className="hidden lg:flex fixed bottom-6 left-72 z-40 flex-col gap-3 w-64 pointer-events-none">
-         {/* Live Terminal Snippet */}
          <div className="bg-slate-900/90 backdrop-blur-md rounded-2xl p-4 border border-white/10 shadow-2xl overflow-hidden animate-in slide-in-from-bottom-8">
             <div className="flex items-center gap-2 mb-3">
                <Terminal size={14} className="text-amber-500" />
@@ -216,22 +181,13 @@ const MainContent: React.FC = () => {
       </div>
 
       <Sidebar currentView={view} setView={setView} />
-      <main className="flex-1 pb-20 md:pb-0 overflow-x-hidden">
-        {renderView()}
-      </main>
+      <main className="flex-1 pb-20 md:pb-0 overflow-x-hidden"> {renderView()} </main>
       <BottomNav currentView={view} setView={setView} />
     </div>
   );
 };
 
-const App: React.FC = () => {
-  return (
-    <AppProvider>
-      <AppContent />
-    </AppProvider>
-  );
-};
-
+const App: React.FC = () => { return (<AppProvider><AppContent /></AppProvider>); };
 const AppContent: React.FC = () => {
   const { currentUser } = useApp();
   return currentUser ? <MainContent /> : <AuthScreen />;

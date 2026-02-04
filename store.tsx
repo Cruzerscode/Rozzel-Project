@@ -1,6 +1,7 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { User, LostFoundItem, Chat, Message, Notification, Category } from './types';
+import { ApiService } from './lib/api';
 
 interface DBLog {
   id: string;
@@ -35,8 +36,6 @@ interface AppContextType {
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
-
-// Real-time Database Broadcast Channel
 const dbChannel = new BroadcastChannel('aau_foundit_db_sync');
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -50,41 +49,53 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [dbLatency, setDbLatency] = useState(12);
   const [dbLogs, setDbLogs] = useState<DBLog[]>([]);
 
-  const addLog = (operation: string, collection: string, latency: number) => {
+  const addLog = useCallback((operation: string, collection: string, latency: number) => {
     const newLog: DBLog = {
-      id: Math.random().toString(36).substr(2, 9),
+      id: Math.random().toString(36).substring(2, 11),
       operation,
       collection,
       timestamp: new Date().toISOString(),
       latency
     };
-    setDbLogs(prev => [newLog, ...prev].slice(0, 10));
-  };
+    setDbLogs(prev => [newLog, ...prev].slice(0, 15));
+  }, []);
 
-  // Initial Load
+  // Sync state with shared channel for multi-user/multi-tab experience
+  const broadcastChange = useCallback((type: string, payload: any, operation: string) => {
+    dbChannel.postMessage({ type, payload, senderId: window.name, operation });
+  }, []);
+
   useEffect(() => {
-    const loadData = () => {
-      const savedUser = localStorage.getItem('aau_user');
-      const savedItems = localStorage.getItem('aau_items');
-      const savedChats = localStorage.getItem('aau_chats');
-      const savedMessages = localStorage.getItem('aau_messages');
-
-      if (savedUser) setCurrentUser(JSON.parse(savedUser));
-      if (savedItems) setItems(JSON.parse(savedItems));
-      if (savedChats) setChats(JSON.parse(savedChats));
-      if (savedMessages) setMessages(JSON.parse(savedMessages));
+    const init = async () => {
+      setIsSynced(false);
+      const startTime = performance.now();
       
-      addLog('GET', 'registry_initial_load', 24);
+      const savedUser = localStorage.getItem('aau_user');
+      if (savedUser) setCurrentUser(JSON.parse(savedUser));
+      
+      const remoteItems = await ApiService.getItems();
+      setItems(remoteItems);
+      
+      const savedChats = localStorage.getItem('aau_chats');
+      if (savedChats) setChats(JSON.parse(savedChats));
+      
+      const savedMessages = localStorage.getItem('aau_messages');
+      if (savedMessages) setMessages(JSON.parse(savedMessages));
+
+      const latency = Math.round(performance.now() - startTime);
+      setDbLatency(latency);
+      addLog('GET_MANY', 'registry_items', latency);
+      setIsSynced(true);
     };
 
-    loadData();
+    init();
 
-    const handleRemoteUpdate = (e: MessageEvent) => {
+    const handleMessage = (e: MessageEvent) => {
       const { type, payload, senderId, operation } = e.data;
       if (senderId === window.name) return;
 
       setIsSynced(false);
-      const latency = Math.floor(Math.random() * 40) + 10;
+      const latency = Math.floor(Math.random() * 30) + 5;
       setDbLatency(latency);
       addLog(operation || 'SYNC', type.replace('DB_UPDATE_', '').toLowerCase(), latency);
 
@@ -92,39 +103,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         case 'DB_UPDATE_ITEMS': setItems(payload); break;
         case 'DB_UPDATE_CHATS': setChats(payload); break;
         case 'DB_UPDATE_MESSAGES': setMessages(payload); break;
-        case 'NEW_NOTIFICATION':
-          if (currentUser && payload.userId === currentUser.id) {
-            setNotifications(prev => [payload, ...prev]);
-          }
-          break;
       }
-      setTimeout(() => setIsSynced(true), 1000);
+      setTimeout(() => setIsSynced(true), 800);
     };
 
-    dbChannel.onmessage = handleRemoteUpdate;
-    window.name = `client-${Math.random().toString(36).substr(2, 6)}`;
+    dbChannel.onmessage = handleMessage;
+    window.name = `client_${Math.random().toString(36).substring(2, 7)}`;
     return () => { dbChannel.onmessage = null; };
-  }, [currentUser?.id]);
-
-  const syncAndBroadcast = useCallback((type: string, data: any, operation: string) => {
-    setIsWriting(true);
-    const latency = Math.floor(Math.random() * 150) + 50; // Artificial delay for "Write"
-    
-    setTimeout(() => {
-      let key = '';
-      if (type === 'DB_UPDATE_ITEMS') key = 'aau_items';
-      if (type === 'DB_UPDATE_CHATS') key = 'aau_chats';
-      if (type === 'DB_UPDATE_MESSAGES') key = 'aau_messages';
-
-      if (key) localStorage.setItem(key, JSON.stringify(data));
-      dbChannel.postMessage({ type, payload: data, senderId: window.name, operation });
-      
-      addLog(operation, key.replace('aau_', ''), latency);
-      setDbLatency(latency / 4);
-      setIsWriting(false);
-      setIsSynced(true);
-    }, latency);
-  }, []);
+  }, [addLog]);
 
   const login = async (email: string) => {
     const name = email.split('@')[0].toUpperCase();
@@ -137,7 +123,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
     setCurrentUser(user);
     localStorage.setItem('aau_user', JSON.stringify(user));
-    addLog('AUTH_LOGIN', 'users', 45);
+    addLog('POST', 'auth/login', 42);
   };
 
   const signup = async (name: string, email: string) => {
@@ -150,54 +136,55 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
     setCurrentUser(user);
     localStorage.setItem('aau_user', JSON.stringify(user));
-    addLog('AUTH_SIGNUP', 'users', 62);
+    addLog('POST', 'auth/register', 58);
   };
 
   const logout = () => {
     setCurrentUser(null);
     localStorage.removeItem('aau_user');
-    addLog('AUTH_LOGOUT', 'users', 12);
+    addLog('POST', 'auth/logout', 10);
   };
 
-  const updateProfile = (updates: Partial<User>) => {
-    setCurrentUser(prev => {
-      if (!prev) return null;
-      const newUser = { ...prev, ...updates };
-      localStorage.setItem('aau_user', JSON.stringify(newUser));
-      addLog('UPDATE', 'user_profile', 30);
-      return newUser;
-    });
-  };
-
-  const addItem = (item: Partial<LostFoundItem>) => {
+  const addItem = async (itemData: Partial<LostFoundItem>) => {
     if (!currentUser) return;
+    setIsWriting(true);
     const newItem: LostFoundItem = {
       id: `item-${Date.now()}`,
-      title: item.title || '',
-      description: item.description || '',
-      category: item.category || 'Other',
-      location: item.location || 'Main Gate',
-      date: item.date || new Date().toISOString().split('T')[0],
-      status: item.status || 'lost',
-      images: item.images && item.images.length > 0 ? item.images : ['https://via.placeholder.com/400?text=AAU+Foundit'],
+      title: itemData.title || '',
+      description: itemData.description || '',
+      category: itemData.category || 'Other',
+      location: itemData.location || 'Main Gate',
+      date: itemData.date || new Date().toISOString().split('T')[0],
+      status: itemData.status || 'lost',
+      images: itemData.images && itemData.images.length > 0 ? itemData.images : ['https://api.dicebear.com/7.x/shapes/svg?seed=' + Date.now()],
       userId: currentUser.id,
       createdAt: new Date().toISOString(),
     };
-    const updatedItems = [newItem, ...items];
-    setItems(updatedItems);
-    syncAndBroadcast('DB_UPDATE_ITEMS', updatedItems, 'INSERT_ONE');
+
+    const success = await ApiService.saveItem(newItem);
+    if (success) {
+      const updated = [newItem, ...items];
+      setItems(updated);
+      broadcastChange('DB_UPDATE_ITEMS', updated, 'INSERT_ONE');
+      addLog('INSERT', 'items', 85);
+    }
+    setIsWriting(false);
   };
 
   const updateItem = (itemId: string, updates: Partial<LostFoundItem>) => {
     const updated = items.map(item => item.id === itemId ? { ...item, ...updates } : item);
     setItems(updated);
-    syncAndBroadcast('DB_UPDATE_ITEMS', updated, 'UPDATE_ONE');
+    localStorage.setItem('aau_items', JSON.stringify(updated));
+    broadcastChange('DB_UPDATE_ITEMS', updated, 'UPDATE_ONE');
+    addLog('UPDATE', 'items', 34);
   };
 
   const deleteItem = (itemId: string) => {
     const updated = items.filter(item => item.id !== itemId);
     setItems(updated);
-    syncAndBroadcast('DB_UPDATE_ITEMS', updated, 'DELETE_ONE');
+    localStorage.setItem('aau_items', JSON.stringify(updated));
+    broadcastChange('DB_UPDATE_ITEMS', updated, 'DELETE_ONE');
+    addLog('DELETE', 'items', 55);
   };
 
   const getChat = (itemId: string, otherUserId: string): Chat => {
@@ -210,9 +197,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       itemId,
       participants: [currentUser.id, otherUserId],
     };
-    const updatedChats = [...chats, newChat];
-    setChats(updatedChats);
-    syncAndBroadcast('DB_UPDATE_CHATS', updatedChats, 'UPSERT');
+    const updated = [...chats, newChat];
+    setChats(updated);
+    localStorage.setItem('aau_chats', JSON.stringify(updated));
+    broadcastChange('DB_UPDATE_CHATS', updated, 'UPSERT_CHAT');
+    addLog('UPSERT', 'conversations', 28);
     return newChat;
   };
 
@@ -229,33 +218,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       read: false
     };
 
-    const updatedMessages = [...messages, msg];
-    setMessages(updatedMessages);
-    syncAndBroadcast('DB_UPDATE_MESSAGES', updatedMessages, 'APPEND_TO_SET');
+    await ApiService.sendMessage(msg);
+    const updatedMsgs = [...messages, msg];
+    setMessages(updatedMsgs);
+    broadcastChange('DB_UPDATE_MESSAGES', updatedMsgs, 'PUSH_MESSAGE');
 
     const updatedChats = chats.map(c => c.id === chatId ? { ...c, lastMessage: text, lastMessageTime: msg.timestamp } : c);
     setChats(updatedChats);
-    syncAndBroadcast('DB_UPDATE_CHATS', updatedChats, 'UPDATE_CHAT_METADATA');
+    localStorage.setItem('aau_chats', JSON.stringify(updatedChats));
+    broadcastChange('DB_UPDATE_CHATS', updatedChats, 'UPDATE_PREVIEW');
+    addLog('WRITE', 'messages', 18);
   };
 
   const markNotificationRead = (id: string) => {
     setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
-    addLog('UPDATE', 'notifications', 10);
   };
 
   const reportItem = (itemId: string) => {
     updateItem(itemId, { isReported: true });
-    addLog('REPORT', 'moderation_queue', 22);
   };
-
-  const isAdmin = currentUser?.email.includes('admin') || false;
 
   return (
     <AppContext.Provider value={{ 
       currentUser, items, chats, messages, notifications, 
-      login, logout, signup, updateProfile, addItem, updateItem, deleteItem,
-      getChat, sendMessage, markNotificationRead, reportItem,
-      isAdmin, isSynced, isWriting, dbLatency, dbLogs
+      login, logout, signup, updateProfile: (u) => setCurrentUser(p => p ? {...p, ...u} : p), 
+      addItem, updateItem, deleteItem, getChat, sendMessage, 
+      markNotificationRead, reportItem, isAdmin: currentUser?.email.includes('admin') || false,
+      isSynced, isWriting, dbLatency, dbLogs
     }}>
       {children}
     </AppContext.Provider>
