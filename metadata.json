@@ -1,7 +1,20 @@
 {
-  "name": "Copy of Copy of Foundit - Modern Lost & Found",
-  "description": "A vibrant and community-driven lost and found application featuring real-time chat, smart item matching, and a mobile-first colorful design.",
+  "name": "AAU Foundit",
+  "short_name": "AAU Foundit",
+  "description": "The official community-driven lost and found registry for Ambrose Alli University (AAU) Ekpoma. Knowledge and Service.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#1e3a8a",
+  "icons": [
+    {
+      "src": "https://api.dicebear.com/7.x/shapes/svg?seed=aau-foundit&backgroundColor=1e3a8a",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
   "requestFramePermissions": [
-    "camera"
+    "camera",
+    "geolocation"
   ]
 }

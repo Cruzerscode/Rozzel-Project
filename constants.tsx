@@ -33,8 +33,10 @@ export const AAU_LOCATIONS = [
   "Main Gate",
   "Administrative Block",
   "University Library",
+  "Faculty of Physical Sciences",
+  "Faculty of Life Sciences",
   "Faculty of Law",
-  "Engineering Block",
+  "Engineering Block (1000 Seat)",
   "Natural Science (LTS 1 & 2)",
   "Emaudo Campus (Old Site)",
   "Medical Hostel",
@@ -43,6 +45,8 @@ export const AAU_LOCATIONS = [
   "Cordelia Agbazilo Hall",
   "Faculty of Arts",
   "Faculty of Social Sciences",
+  "Faculty of Education",
+  "Faculty of Management Sciences",
   "Shuttle Park",
   "University Health Center"
 ];

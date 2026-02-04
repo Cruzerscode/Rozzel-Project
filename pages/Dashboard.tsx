@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { useApp } from '../store';
 import { ItemCard, Button } from '../components/UI';
 import { CATEGORIES } from '../constants';
-import { Search, GraduationCap, MapPin, Sparkles, Users, ArrowRight, TrendingUp, Zap, Clock, Bookmark, Activity, Radio } from 'lucide-react';
+import { Search, GraduationCap, MapPin, Users, ArrowRight, TrendingUp, Zap, Clock, Bookmark, Activity, Radio, ChevronRight } from 'lucide-react';
 
 export const Dashboard: React.FC<{ onSelectItem: (id: string) => void; onGoToSearch: () => void }> = ({ onSelectItem, onGoToSearch }) => {
   const { items, currentUser, isSynced } = useApp();
@@ -12,7 +12,6 @@ export const Dashboard: React.FC<{ onSelectItem: (id: string) => void; onGoToSea
   const recentItems = items.slice(0, 4);
   const recoveredCount = items.filter(i => i.status === 'recovered').length;
 
-  // Real-time ticker simulation
   useEffect(() => {
     const updates = [
       "New item reported near Faculty of Law",
@@ -38,7 +37,7 @@ export const Dashboard: React.FC<{ onSelectItem: (id: string) => void; onGoToSea
           <span className="text-[10px] font-black uppercase tracking-widest">Live Activity</span>
         </div>
         <div className="h-4 w-px bg-white/20"></div>
-        <p className="text-[11px] font-bold animate-in slide-in-from-right-full duration-1000 italic opacity-90 truncate">
+        <p className="text-[11px] font-bold animate-in slide-in-from-right-full duration-1000 italic opacity-90 truncate flex-1">
           {liveTicker}
         </p>
       </div>
@@ -74,69 +73,66 @@ export const Dashboard: React.FC<{ onSelectItem: (id: string) => void; onGoToSea
         </div>
       </header>
 
-      {/* Hero Section */}
       <section className="relative group">
-        <div className="absolute -inset-1 bg-gradient-to-r from-blue-600 to-indigo-600 rounded-[2.5rem] md:rounded-[3rem] blur-xl opacity-20 group-hover:opacity-30 transition duration-1000"></div>
-        <div className="relative bg-gradient-to-br from-blue-900 via-blue-800 to-indigo-950 rounded-[2rem] md:rounded-[2.5rem] p-6 md:p-14 text-white overflow-hidden shadow-[0_24px_48px_-12px_rgba(30,58,138,0.25)]">
-          <div className="relative z-10 max-w-xl">
-            <div className="inline-flex items-center gap-2 mb-6 md:mb-8 px-3 py-1.5 md:px-4 md:py-2 bg-white/10 backdrop-blur-md rounded-full border border-white/10">
+        <div className="absolute -inset-1 bg-gradient-to-r from-blue-600 to-indigo-600 rounded-[2.5rem] blur-xl opacity-20 group-hover:opacity-30 transition duration-1000"></div>
+        <div className="relative h-full bg-gradient-to-br from-blue-900 via-blue-800 to-indigo-950 rounded-[2.5rem] p-8 md:p-12 text-white overflow-hidden shadow-2xl flex flex-col justify-center">
+          <div className="relative z-10">
+            <div className="inline-flex items-center gap-2 mb-6 px-4 py-2 bg-white/10 backdrop-blur-md rounded-full border border-white/10">
                <Radio className="text-amber-400 animate-pulse" size={14} />
-               <span className="text-[9px] md:text-[10px] font-black uppercase tracking-[0.2em] text-amber-200">Real-time Network Active</span>
+               <span className="text-[10px] font-black uppercase tracking-[0.2em] text-amber-200">Campus Network Active</span>
             </div>
-            <h2 className="text-3xl md:text-5xl font-black mb-4 md:mb-6 leading-tight tracking-tight">
+            <h2 className="text-3xl md:text-5xl font-black mb-6 leading-tight tracking-tight">
               Ready to find your <br className="hidden md:block" /> missing item?
             </h2>
-            <p className="text-blue-100/70 mb-8 md:mb-10 text-sm md:text-lg font-medium leading-relaxed max-w-md">
-              Connected directly to the university database. Your reports reach the entire campus instantly.
+            <p className="text-blue-100/70 mb-10 text-sm md:text-lg font-medium leading-relaxed max-w-xl">
+              Connected directly to the university community. Your reports reach the entire campus instantly. Together we ensure no item stays lost.
             </p>
             <div className="flex flex-col sm:flex-row gap-4">
               <Button 
                 onClick={onGoToSearch}
-                className="!bg-amber-500 !text-blue-950 !border-none hover:!bg-amber-400 px-8 md:px-10 py-4 md:py-5 !rounded-xl md:!rounded-2xl flex items-center gap-3 shadow-xl shadow-amber-500/20 font-black text-sm md:text-base transition-all active:scale-95"
+                className="!bg-amber-500 !text-blue-950 !border-none hover:!bg-amber-400 px-10 py-5 !rounded-2xl flex items-center gap-3 shadow-xl shadow-amber-500/20 font-black text-base transition-all active:scale-95"
               >
                 Start Searching
                 <ArrowRight size={18} />
               </Button>
-              <button className="px-6 py-4 rounded-xl md:rounded-2xl bg-white/10 backdrop-blur-md border border-white/10 font-bold hover:bg-white/20 transition-all flex items-center justify-center gap-2 text-sm">
+              <button className="px-6 py-5 rounded-2xl bg-white/10 backdrop-blur-md border border-white/10 font-bold hover:bg-white/20 transition-all flex items-center justify-center gap-2 text-sm">
                 <Bookmark size={16} />
-                My Saved Matches
+                Saved Matches
               </button>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Stats Bar */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-6">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
         {[
           { label: 'Campus Registry', value: items.length, color: 'text-blue-600', bg: 'bg-blue-50', icon: MapPin, desc: 'Real-time sync active' },
           { label: 'Verified Claims', value: recoveredCount, color: 'text-emerald-600', bg: 'bg-emerald-50', icon: CheckIcon, desc: 'Instant confirmations' },
           { label: 'Active Students', value: '5K+', color: 'text-purple-600', bg: 'bg-purple-50', icon: GraduationCap, desc: 'Live community' },
           { label: 'Network Uptime', value: '100%', color: 'text-amber-600', bg: 'bg-amber-50', icon: TrendingUp, desc: 'Stable connection' },
         ].map((stat, i) => (
-          <div key={i} className={`group p-4 md:p-6 rounded-[1.5rem] md:rounded-[2rem] ${stat.bg} border border-white flex flex-col gap-2 md:gap-4 shadow-sm transition-all active:scale-98`}>
-            <div className={`w-10 h-10 md:w-12 md:h-12 rounded-xl md:rounded-2xl bg-white shadow-sm flex items-center justify-center ${stat.color}`}>
-              <stat.icon size={20} className="md:size-[24px]" />
+          <div key={i} className={`group p-6 rounded-[2rem] ${stat.bg} border border-white flex flex-col gap-4 shadow-sm transition-all active:scale-98`}>
+            <div className={`w-12 h-12 rounded-2xl bg-white shadow-sm flex items-center justify-center ${stat.color}`}>
+              <stat.icon size={24} />
             </div>
             <div>
               <div className="flex flex-col">
                 <p className={`text-2xl md:text-3xl font-black ${stat.color} tracking-tight`}>{stat.value}</p>
-                <span className="text-[8px] md:text-[10px] font-black text-slate-400 uppercase tracking-widest">{stat.label}</span>
+                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{stat.label}</span>
               </div>
-              <p className="text-[9px] md:text-[11px] font-semibold text-slate-500/80 mt-0.5 line-clamp-1">{stat.desc}</p>
+              <p className="text-[11px] font-semibold text-slate-500/80 mt-1 line-clamp-1">{stat.desc}</p>
             </div>
           </div>
         ))}
       </div>
 
-      {/* Fresh Activity */}
       <section className="space-y-6 pb-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-             <div className="w-8 h-8 md:w-10 md:h-10 rounded-lg md:rounded-xl bg-blue-50 flex items-center justify-center text-blue-600">
-                <Clock size={16} md:size={20} />
+             <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600">
+                <Clock size={20} />
              </div>
-             <h2 className="text-xl md:text-2xl font-black text-blue-900 tracking-tight">Recent Registry Updates</h2>
+             <h2 className="text-2xl font-black text-blue-900 tracking-tight">Recent Registry Updates</h2>
           </div>
           <button 
             onClick={onGoToSearch}
@@ -147,7 +143,7 @@ export const Dashboard: React.FC<{ onSelectItem: (id: string) => void; onGoToSea
         </div>
         
         {recentItems.length > 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {recentItems.map(item => (
               <ItemCard key={item.id} item={item} onClick={() => onSelectItem(item.id)} />
             ))}
