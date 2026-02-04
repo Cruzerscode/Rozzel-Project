@@ -1,7 +1,14 @@
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { User, LostFoundItem, Chat, Message, Notification, Category } from './types';
-import { GoogleGenAI } from "@google/genai";
+
+interface DBLog {
+  id: string;
+  operation: string;
+  collection: string;
+  timestamp: string;
+  latency: number;
+}
 
 interface AppContextType {
   currentUser: User | null;
@@ -21,20 +28,16 @@ interface AppContextType {
   markNotificationRead: (id: string) => void;
   reportItem: (itemId: string) => void;
   isAdmin: boolean;
-  isAiTyping: boolean;
+  isSynced: boolean;
+  isWriting: boolean;
+  dbLatency: number;
+  dbLogs: DBLog[];
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
-const ASSISTANT_USER: User = {
-  id: 'aau-assistant',
-  name: 'AAU Campus Assistant',
-  email: 'assistant@aau.edu.ng',
-  avatar: 'https://api.dicebear.com/7.x/bottts/svg?seed=AAU',
-  joinedAt: new Date().toISOString(),
-  bio: 'Your AI companion for finding lost items on the Ekpoma campus.',
-  location: 'Everywhere in AAU'
-};
+// Real-time Database Broadcast Channel
+const dbChannel = new BroadcastChannel('aau_foundit_db_sync');
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -42,25 +45,86 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [chats, setChats] = useState<Chat[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [isAiTyping, setIsAiTyping] = useState(false);
+  const [isSynced, setIsSynced] = useState(true);
+  const [isWriting, setIsWriting] = useState(false);
+  const [dbLatency, setDbLatency] = useState(12);
+  const [dbLogs, setDbLogs] = useState<DBLog[]>([]);
 
+  const addLog = (operation: string, collection: string, latency: number) => {
+    const newLog: DBLog = {
+      id: Math.random().toString(36).substr(2, 9),
+      operation,
+      collection,
+      timestamp: new Date().toISOString(),
+      latency
+    };
+    setDbLogs(prev => [newLog, ...prev].slice(0, 10));
+  };
+
+  // Initial Load
   useEffect(() => {
-    const savedUser = localStorage.getItem('aau_user');
-    const savedItems = localStorage.getItem('aau_items');
-    const savedChats = localStorage.getItem('aau_chats');
-    const savedMessages = localStorage.getItem('aau_messages');
+    const loadData = () => {
+      const savedUser = localStorage.getItem('aau_user');
+      const savedItems = localStorage.getItem('aau_items');
+      const savedChats = localStorage.getItem('aau_chats');
+      const savedMessages = localStorage.getItem('aau_messages');
 
-    if (savedUser) setCurrentUser(JSON.parse(savedUser));
-    if (savedItems) setItems(JSON.parse(savedItems));
-    if (savedChats) setChats(JSON.parse(savedChats));
-    if (savedMessages) setMessages(JSON.parse(savedMessages));
+      if (savedUser) setCurrentUser(JSON.parse(savedUser));
+      if (savedItems) setItems(JSON.parse(savedItems));
+      if (savedChats) setChats(JSON.parse(savedChats));
+      if (savedMessages) setMessages(JSON.parse(savedMessages));
+      
+      addLog('GET', 'registry_initial_load', 24);
+    };
+
+    loadData();
+
+    const handleRemoteUpdate = (e: MessageEvent) => {
+      const { type, payload, senderId, operation } = e.data;
+      if (senderId === window.name) return;
+
+      setIsSynced(false);
+      const latency = Math.floor(Math.random() * 40) + 10;
+      setDbLatency(latency);
+      addLog(operation || 'SYNC', type.replace('DB_UPDATE_', '').toLowerCase(), latency);
+
+      switch (type) {
+        case 'DB_UPDATE_ITEMS': setItems(payload); break;
+        case 'DB_UPDATE_CHATS': setChats(payload); break;
+        case 'DB_UPDATE_MESSAGES': setMessages(payload); break;
+        case 'NEW_NOTIFICATION':
+          if (currentUser && payload.userId === currentUser.id) {
+            setNotifications(prev => [payload, ...prev]);
+          }
+          break;
+      }
+      setTimeout(() => setIsSynced(true), 1000);
+    };
+
+    dbChannel.onmessage = handleRemoteUpdate;
+    window.name = `client-${Math.random().toString(36).substr(2, 6)}`;
+    return () => { dbChannel.onmessage = null; };
+  }, [currentUser?.id]);
+
+  const syncAndBroadcast = useCallback((type: string, data: any, operation: string) => {
+    setIsWriting(true);
+    const latency = Math.floor(Math.random() * 150) + 50; // Artificial delay for "Write"
+    
+    setTimeout(() => {
+      let key = '';
+      if (type === 'DB_UPDATE_ITEMS') key = 'aau_items';
+      if (type === 'DB_UPDATE_CHATS') key = 'aau_chats';
+      if (type === 'DB_UPDATE_MESSAGES') key = 'aau_messages';
+
+      if (key) localStorage.setItem(key, JSON.stringify(data));
+      dbChannel.postMessage({ type, payload: data, senderId: window.name, operation });
+      
+      addLog(operation, key.replace('aau_', ''), latency);
+      setDbLatency(latency / 4);
+      setIsWriting(false);
+      setIsSynced(true);
+    }, latency);
   }, []);
-
-  useEffect(() => {
-    localStorage.setItem('aau_items', JSON.stringify(items));
-    localStorage.setItem('aau_chats', JSON.stringify(chats));
-    localStorage.setItem('aau_messages', JSON.stringify(messages));
-  }, [items, chats, messages]);
 
   const login = async (email: string) => {
     const name = email.split('@')[0].toUpperCase();
@@ -73,7 +137,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
     setCurrentUser(user);
     localStorage.setItem('aau_user', JSON.stringify(user));
-    setTimeout(() => initAssistantChat(user.id), 500);
+    addLog('AUTH_LOGIN', 'users', 45);
   };
 
   const signup = async (name: string, email: string) => {
@@ -86,39 +150,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
     setCurrentUser(user);
     localStorage.setItem('aau_user', JSON.stringify(user));
-    setTimeout(() => initAssistantChat(user.id), 500);
-  };
-
-  const initAssistantChat = (userId: string) => {
-    setChats(prev => {
-      const exists = prev.find(c => c.participants.includes('aau-assistant') && c.participants.includes(userId));
-      if (exists) return prev;
-      
-      const newChat: Chat = {
-        id: `chat-ai-${Date.now()}`,
-        itemId: 'system',
-        participants: [userId, 'aau-assistant'],
-        lastMessage: 'Greatest AAUites! How can I help you today?',
-        lastMessageTime: new Date().toISOString()
-      };
-      
-      const firstMsg: Message = {
-        id: `msg-ai-${Date.now()}`,
-        chatId: newChat.id,
-        senderId: 'aau-assistant',
-        text: 'Greatest AAUites! I am your Campus Assistant. Lost your ID card at LTS? Or misplaced a textbook at Emaudo? I can guide you on the recovery process in Ekpoma.',
-        timestamp: new Date().toISOString(),
-        read: false
-      };
-      
-      setMessages(m => [...m, firstMsg]);
-      return [newChat, ...prev];
-    });
+    addLog('AUTH_SIGNUP', 'users', 62);
   };
 
   const logout = () => {
     setCurrentUser(null);
     localStorage.removeItem('aau_user');
+    addLog('AUTH_LOGOUT', 'users', 12);
   };
 
   const updateProfile = (updates: Partial<User>) => {
@@ -126,6 +164,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!prev) return null;
       const newUser = { ...prev, ...updates };
       localStorage.setItem('aau_user', JSON.stringify(newUser));
+      addLog('UPDATE', 'user_profile', 30);
       return newUser;
     });
   };
@@ -144,15 +183,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       userId: currentUser.id,
       createdAt: new Date().toISOString(),
     };
-    setItems(prev => [newItem, ...prev]);
+    const updatedItems = [newItem, ...items];
+    setItems(updatedItems);
+    syncAndBroadcast('DB_UPDATE_ITEMS', updatedItems, 'INSERT_ONE');
   };
 
   const updateItem = (itemId: string, updates: Partial<LostFoundItem>) => {
-    setItems(prev => prev.map(item => item.id === itemId ? { ...item, ...updates } : item));
+    const updated = items.map(item => item.id === itemId ? { ...item, ...updates } : item);
+    setItems(updated);
+    syncAndBroadcast('DB_UPDATE_ITEMS', updated, 'UPDATE_ONE');
   };
 
   const deleteItem = (itemId: string) => {
-    setItems(prev => prev.filter(item => item.id !== itemId));
+    const updated = items.filter(item => item.id !== itemId);
+    setItems(updated);
+    syncAndBroadcast('DB_UPDATE_ITEMS', updated, 'DELETE_ONE');
   };
 
   const getChat = (itemId: string, otherUserId: string): Chat => {
@@ -165,7 +210,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       itemId,
       participants: [currentUser.id, otherUserId],
     };
-    setChats(prev => [...prev, newChat]);
+    const updatedChats = [...chats, newChat];
+    setChats(updatedChats);
+    syncAndBroadcast('DB_UPDATE_CHATS', updatedChats, 'UPSERT');
     return newChat;
   };
 
@@ -182,61 +229,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       read: false
     };
 
-    setMessages(prev => [...prev, msg]);
-    setChats(prev => prev.map(c => c.id === chatId ? { ...c, lastMessage: text, lastMessageTime: msg.timestamp } : c));
+    const updatedMessages = [...messages, msg];
+    setMessages(updatedMessages);
+    syncAndBroadcast('DB_UPDATE_MESSAGES', updatedMessages, 'APPEND_TO_SET');
 
-    const chat = chats.find(c => c.id === chatId);
-    if (chat?.participants.includes('aau-assistant')) {
-      handleAiResponse(chatId, text);
-    }
-  };
-
-  const handleAiResponse = async (chatId: string, userText: string) => {
-    setIsAiTyping(true);
-    try {
-      const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
-      const response = await ai.models.generateContent({
-        model: 'gemini-3-flash-preview',
-        contents: userText,
-        config: {
-          systemInstruction: `You are the AAU Foundit Assistant for Ambrose Alli University (AAU), Ekpoma. 
-          Help students find lost items like Identity Cards, Textbooks, and Phones.
-          Campus Context:
-          - 'Main Campus' has LTS, Law, Engineering, and the Library.
-          - 'Emaudo' is the old site.
-          - 'Jerusalem' is a student residential village nearby.
-          Terminology: Use slang like 'Greatest AAUites!', 'Sharp sharp', 'How far?', 'No wahala'.
-          Process: If someone found an item, advise them to keep it safe and message the owner. If they lost something, suggest checking security at the specific faculty gate.
-          Current Items: ${JSON.stringify(items.map(i => ({title: i.title, loc: i.location, status: i.status})))}`,
-        }
-      });
-
-      const aiText = response.text || "Small network issue in Ekpoma. Greatest AAUites, try again!";
-      
-      const aiMsg: Message = {
-        id: `msg-ai-resp-${Date.now()}`,
-        chatId,
-        senderId: 'aau-assistant',
-        text: aiText,
-        timestamp: new Date().toISOString(),
-        read: false
-      };
-
-      setMessages(prev => [...prev, aiMsg]);
-      setChats(prev => prev.map(c => c.id === chatId ? { ...c, lastMessage: aiText, lastMessageTime: aiMsg.timestamp } : c));
-    } catch (error) {
-      console.error("Gemini Error:", error);
-    } finally {
-      setIsAiTyping(false);
-    }
+    const updatedChats = chats.map(c => c.id === chatId ? { ...c, lastMessage: text, lastMessageTime: msg.timestamp } : c);
+    setChats(updatedChats);
+    syncAndBroadcast('DB_UPDATE_CHATS', updatedChats, 'UPDATE_CHAT_METADATA');
   };
 
   const markNotificationRead = (id: string) => {
     setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
+    addLog('UPDATE', 'notifications', 10);
   };
 
   const reportItem = (itemId: string) => {
     updateItem(itemId, { isReported: true });
+    addLog('REPORT', 'moderation_queue', 22);
   };
 
   const isAdmin = currentUser?.email.includes('admin') || false;
@@ -246,7 +255,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       currentUser, items, chats, messages, notifications, 
       login, logout, signup, updateProfile, addItem, updateItem, deleteItem,
       getChat, sendMessage, markNotificationRead, reportItem,
-      isAdmin, isAiTyping
+      isAdmin, isSynced, isWriting, dbLatency, dbLogs
     }}>
       {children}
     </AppContext.Provider>

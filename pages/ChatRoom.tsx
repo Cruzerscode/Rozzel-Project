@@ -1,22 +1,20 @@
+
 import React, { useState, useRef, useEffect } from 'react';
 import { useApp } from '../store';
-import { ChevronLeft, Send, Image as ImageIcon, CheckCheck, MoreVertical, Phone, Video, Bot, User } from 'lucide-react';
-import { Button } from '../components/UI';
+import { ChevronLeft, Send, Image as ImageIcon, CheckCheck, MoreVertical, Phone, Video, User } from 'lucide-react';
 
 export const ChatRoom: React.FC<{ chatId: string; onBack: () => void }> = ({ chatId, onBack }) => {
-  const { messages, chats, sendMessage, currentUser, items, isAiTyping } = useApp();
+  const { messages, chats, sendMessage, currentUser, items } = useApp();
   const [text, setText] = useState('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const chat = chats.find(c => c.id === chatId);
   const item = items.find(i => i.id === chat?.itemId) || (chat?.itemId === 'system' ? { title: 'Campus Support', status: 'found', images: ['https://api.dicebear.com/7.x/bottts/svg?seed=AAU'] } : null);
   const chatMessages = messages.filter(m => m.chatId === chatId);
-  const otherParticipantId = chat?.participants.find(p => p !== currentUser?.id);
-  const isAssistantChat = otherParticipantId === 'aau-assistant';
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [chatMessages, isAiTyping]);
+  }, [chatMessages]);
 
   const handleSend = () => {
     if (!text.trim()) return;
@@ -35,23 +33,17 @@ export const ChatRoom: React.FC<{ chatId: string; onBack: () => void }> = ({ cha
           </button>
           <div className="flex items-center gap-3">
              <div className="relative">
-                {isAssistantChat ? (
-                  <div className="w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center text-amber-600 border border-amber-200">
-                    <Bot size={24} />
-                  </div>
-                ) : (
-                  <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center text-blue-800 border border-blue-200">
-                    <User size={20} />
-                  </div>
-                )}
+                <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center text-blue-800 border border-blue-200">
+                  <User size={20} />
+                </div>
                 <div className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 rounded-full border-2 border-white"></div>
              </div>
              <div className="flex flex-col">
                <span className="font-bold text-slate-800 text-sm">
-                 {isAssistantChat ? 'AAU Assistant' : `Campus Member`}
+                 Campus Member
                </span>
                <span className="text-[10px] text-green-600 font-bold uppercase tracking-tight">
-                 {isAiTyping ? 'Typing...' : 'Online'}
+                 Online
                </span>
              </div>
           </div>
@@ -83,16 +75,13 @@ export const ChatRoom: React.FC<{ chatId: string; onBack: () => void }> = ({ cha
         
         {chatMessages.map((msg) => {
           const isMe = msg.senderId === currentUser?.id;
-          const isAi = msg.senderId === 'aau-assistant';
           return (
             <div key={msg.id} className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
               <div className={`max-w-[85%] space-y-1 ${isMe ? 'items-end' : 'items-start'}`}>
                 <div className={`px-4 py-2.5 rounded-2xl text-sm shadow-sm leading-relaxed ${
                   isMe 
                     ? 'bg-blue-900 text-white rounded-tr-none' 
-                    : isAi 
-                      ? 'bg-amber-50 text-blue-900 rounded-tl-none border border-amber-200'
-                      : 'bg-white text-slate-800 rounded-tl-none border border-slate-100'
+                    : 'bg-white text-slate-800 rounded-tl-none border border-slate-100'
                 }`}>
                   {msg.text}
                 </div>
@@ -106,17 +95,6 @@ export const ChatRoom: React.FC<{ chatId: string; onBack: () => void }> = ({ cha
             </div>
           );
         })}
-        {isAiTyping && (
-          <div className="flex justify-start">
-            <div className="bg-amber-50 border border-amber-200 px-4 py-3 rounded-2xl rounded-tl-none shadow-sm">
-              <div className="flex gap-1">
-                <div className="w-1.5 h-1.5 bg-amber-400 rounded-full animate-bounce"></div>
-                <div className="w-1.5 h-1.5 bg-amber-400 rounded-full animate-bounce delay-75"></div>
-                <div className="w-1.5 h-1.5 bg-amber-400 rounded-full animate-bounce delay-150"></div>
-              </div>
-            </div>
-          </div>
-        )}
         <div ref={messagesEndRef} />
       </div>
 
@@ -137,7 +115,7 @@ export const ChatRoom: React.FC<{ chatId: string; onBack: () => void }> = ({ cha
           </div>
           <button 
             onClick={handleSend}
-            disabled={!text.trim() || isAiTyping}
+            disabled={!text.trim()}
             className="p-3 bg-blue-900 text-white rounded-xl shadow-lg shadow-blue-200 active:scale-95 disabled:opacity-50 transition-all"
           >
             <Send size={20} />

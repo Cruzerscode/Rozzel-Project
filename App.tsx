@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { AppProvider, useApp } from './store';
 import { BottomNav, Sidebar } from './components/Navigation';
 import { Dashboard } from './pages/Dashboard';
@@ -11,7 +11,7 @@ import { PostItem } from './pages/PostItem';
 import { Profile } from './pages/Profile';
 import { AdminPanel } from './pages/AdminPanel';
 import { Button, Input } from './components/UI';
-import { GraduationCap, Sparkles, ShieldCheck, Zap } from 'lucide-react';
+import { GraduationCap, Sparkles, ShieldCheck, Zap, Database, RefreshCcw, Wifi, Server, Activity, Terminal } from 'lucide-react';
 
 const AuthScreen: React.FC = () => {
   const [isLogin, setIsLogin] = useState(true);
@@ -30,25 +30,11 @@ const AuthScreen: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6 relative overflow-hidden">
-      {/* Dynamic Background Graphics */}
       <div className="absolute top-0 left-0 w-full h-2 bg-blue-900 z-50"></div>
       <div className="absolute top-2 left-0 w-full h-1 bg-amber-500 z-50"></div>
       
-      {/* Floating Blobs */}
       <div className="absolute -top-24 -left-24 w-96 h-96 bg-blue-600/10 rounded-full blur-[100px] animate-pulse"></div>
       <div className="absolute top-1/2 -right-48 w-[500px] h-[500px] bg-amber-500/10 rounded-full blur-[120px] animate-pulse delay-1000"></div>
-      <div className="absolute -bottom-48 left-1/4 w-[600px] h-[600px] bg-indigo-600/5 rounded-full blur-[150px]"></div>
-
-      {/* Floating Academic Icons */}
-      <div className="absolute top-20 left-[15%] text-blue-900/10 animate-float hidden md:block">
-        <GraduationCap size={120} strokeWidth={1} />
-      </div>
-      <div className="absolute bottom-20 right-[15%] text-amber-500/10 animate-float delay-700 hidden md:block" style={{ animationDelay: '1s' }}>
-        <Sparkles size={100} strokeWidth={1} />
-      </div>
-      <div className="absolute top-1/2 left-[5%] text-indigo-900/5 animate-float hidden lg:block" style={{ animationDuration: '6s' }}>
-        <ShieldCheck size={80} strokeWidth={1} />
-      </div>
 
       <div className="w-full max-w-md bg-white/80 backdrop-blur-xl rounded-[2.5rem] p-8 md:p-12 shadow-[0_32px_64px_-16px_rgba(30,58,138,0.15)] border border-white/50 z-10 animate-in zoom-in-95 duration-700">
         <div className="flex flex-col items-center mb-10">
@@ -60,7 +46,7 @@ const AuthScreen: React.FC = () => {
           </div>
           <h1 className="text-4xl font-black text-blue-900 tracking-tighter text-center">Foundit Ekpoma</h1>
           <p className="text-slate-500 font-medium text-center mt-3 text-sm leading-relaxed max-w-[240px]">
-            The Official Smart Hub for <br/>
+            The Official Real-time Hub for <br/>
             <span className="text-blue-800 font-bold inline-flex items-center gap-1">
               <GraduationCap size={14} /> Ambrose Alli University
             </span>
@@ -107,27 +93,8 @@ const AuthScreen: React.FC = () => {
               <span>{isLogin ? 'Enter Portal' : 'Join the Community'}</span>
               <Zap size={18} className="text-amber-400 group-hover:scale-125 transition-transform" />
             </Button>
-            {isLogin && (
-              <p className="text-center text-[10px] font-black text-slate-400 cursor-pointer hover:text-blue-900 uppercase tracking-widest transition-colors">
-                Need Help Accessing?
-              </p>
-            )}
           </div>
         </form>
-
-        <div className="mt-12 pt-8 border-t border-slate-100 flex flex-col items-center gap-4">
-          <div className="flex items-center gap-2 opacity-50">
-            <ShieldCheck className="text-blue-900" size={16} />
-            <p className="text-[10px] text-slate-500 font-black uppercase tracking-[0.2em]">
-              Secured Student Network
-            </p>
-          </div>
-          <p className="text-[10px] text-blue-900/30 font-black uppercase tracking-[0.3em] flex items-center gap-2">
-            <span className="h-px w-8 bg-current"></span>
-            Knowledge and Service
-            <span className="h-px w-8 bg-current"></span>
-          </p>
-        </div>
       </div>
     </div>
   );
@@ -137,6 +104,20 @@ const MainContent: React.FC = () => {
   const [view, setView] = useState('home');
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [selectedChatId, setSelectedChatId] = useState<string | null>(null);
+  const { isSynced, isWriting, dbLatency, dbLogs } = useApp();
+  const [showSync, setShowSync] = useState(false);
+
+  useEffect(() => {
+    if (!isSynced || isWriting) {
+      setShowSync(true);
+      if (isSynced && !isWriting) {
+        const timer = setTimeout(() => setShowSync(false), 2000);
+        return () => clearTimeout(timer);
+      }
+    } else {
+      setShowSync(false);
+    }
+  }, [isSynced, isWriting]);
 
   const handleSelectItem = (id: string) => {
     setSelectedItemId(id);
@@ -151,20 +132,13 @@ const MainContent: React.FC = () => {
   const renderView = () => {
     switch (view) {
       case 'home':
-        return <Dashboard 
-                onSelectItem={handleSelectItem} 
-                onGoToSearch={() => setView('search')} 
-              />;
+        return <Dashboard onSelectItem={handleSelectItem} onGoToSearch={() => setView('search')} />;
       case 'search':
         return <SearchPage onSelectItem={handleSelectItem} />;
       case 'post':
         return <PostItem onSuccess={() => setView('home')} onBack={() => setView('home')} />;
       case 'itemDetail':
-        return <ItemDetail 
-                itemId={selectedItemId!} 
-                onBack={() => setView('home')} 
-                onChat={handleSelectChat} 
-              />;
+        return <ItemDetail itemId={selectedItemId!} onBack={() => setView('home')} onChat={handleSelectChat} />;
       case 'chats':
         return <ChatList onSelectChat={handleSelectChat} />;
       case 'chatRoom':
@@ -179,7 +153,68 @@ const MainContent: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col md:flex-row min-h-screen">
+    <div className="flex flex-col md:flex-row min-h-screen relative">
+      {/* Real-time DB Sync Status Toast */}
+      {showSync && (
+        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[100] animate-in slide-in-from-top-4 duration-500">
+           <div className="bg-blue-950/90 backdrop-blur-xl text-white px-6 py-3 rounded-full flex items-center gap-4 shadow-2xl border border-white/20">
+             <div className="relative">
+                <RefreshCcw size={18} className={`animate-spin text-amber-400 ${isWriting ? 'duration-500' : 'duration-1000'}`} />
+                <div className="absolute inset-0 bg-amber-400 blur-sm opacity-40 animate-pulse"></div>
+             </div>
+             <div className="flex flex-col">
+                <span className="text-[10px] font-black uppercase tracking-widest leading-none">
+                  {isWriting ? 'Committing to MongoDB' : 'Syncing AAU Registry'}
+                </span>
+                <span className="text-[9px] font-bold text-blue-200 mt-1 italic">
+                  Cluster-01 Connection Active • {dbLatency}ms
+                </span>
+             </div>
+           </div>
+        </div>
+      )}
+
+      {/* Connectivity Badge & Activity Log */}
+      <div className="hidden lg:flex fixed bottom-6 left-72 z-40 flex-col gap-3 w-64 pointer-events-none">
+         {/* Live Terminal Snippet */}
+         <div className="bg-slate-900/90 backdrop-blur-md rounded-2xl p-4 border border-white/10 shadow-2xl overflow-hidden animate-in slide-in-from-bottom-8">
+            <div className="flex items-center gap-2 mb-3">
+               <Terminal size={14} className="text-amber-500" />
+               <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">AAU-DB Query Log</span>
+            </div>
+            <div className="space-y-2 overflow-hidden h-24">
+               {dbLogs.map(log => (
+                 <div key={log.id} className="flex items-start gap-2 animate-in slide-in-from-left-2 duration-300">
+                    <span className="text-[8px] font-bold text-green-500 font-mono mt-0.5">[{log.operation}]</span>
+                    <div className="flex flex-col">
+                       <span className="text-[9px] font-bold text-slate-300 truncate font-mono">{log.collection}</span>
+                       <span className="text-[7px] text-slate-500 font-mono">{log.latency}ms • {new Date(log.timestamp).toLocaleTimeString()}</span>
+                    </div>
+                 </div>
+               ))}
+               {dbLogs.length === 0 && <span className="text-[9px] text-slate-600 italic">Listening for database activity...</span>}
+            </div>
+         </div>
+
+         <div className="flex items-center gap-3 px-4 py-2 bg-white/95 backdrop-blur-md rounded-full border border-slate-200 shadow-xl pointer-events-auto">
+            <div className="relative">
+               <div className="w-2.5 h-2.5 rounded-full bg-green-500 animate-pulse"></div>
+               <div className="absolute inset-0 bg-green-500 blur-sm opacity-50 animate-ping"></div>
+            </div>
+            <div className="flex items-center gap-4">
+               <div className="flex flex-col">
+                 <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest leading-none">Server</span>
+                 <span className="text-[10px] font-bold text-green-600">Online • AAU-Node-01</span>
+               </div>
+               <div className="w-px h-6 bg-slate-200"></div>
+               <div className="flex items-center gap-1.5 text-slate-400">
+                  <Activity size={12} className="text-blue-500" />
+                  <span className="text-[10px] font-bold">{dbLatency}ms</span>
+               </div>
+            </div>
+         </div>
+      </div>
+
       <Sidebar currentView={view} setView={setView} />
       <main className="flex-1 pb-20 md:pb-0 overflow-x-hidden">
         {renderView()}
